@@ -1,3 +1,3 @@
-module github.com/Saransh-Jainbu/go-metrics
+module github.com/rcrowley/go-metrics
 
 go 1.21

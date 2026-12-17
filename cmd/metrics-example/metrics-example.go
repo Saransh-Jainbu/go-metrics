@@ -2,8 +2,8 @@ package main
 
 import (
 	"errors"
-	"github.com/Saransh-Jainbu/go-metrics"
-	// "github.com/Saransh-Jainbu/go-metrics/stathat"
+	"github.com/rcrowley/go-metrics"
+	// "github.com/rcrowley/go-metrics/stathat"
 	"log"
 	"math/rand"
 	"os"

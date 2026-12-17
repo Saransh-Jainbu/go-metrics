@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Saransh-Jainbu/go-metrics"
+	"github.com/rcrowley/go-metrics"
 )
 
 // A registry that holds a healthcheck used to panic the expvar handler.

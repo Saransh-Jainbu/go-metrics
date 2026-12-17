@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"github.com/Saransh-Jainbu/go-metrics"
+	"github.com/rcrowley/go-metrics"
 	"time"
 )
 

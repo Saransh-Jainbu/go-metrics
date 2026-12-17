@@ -1,34 +1,44 @@
 # go-metrics
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/Saransh-Jainbu/go-metrics.svg)](https://pkg.go.dev/github.com/Saransh-Jainbu/go-metrics)
 [![ci](https://github.com/Saransh-Jainbu/go-metrics/actions/workflows/ci.yml/badge.svg)](https://github.com/Saransh-Jainbu/go-metrics/actions/workflows/ci.yml)
 
-Counters, gauges, meters, timers and histograms for Go, with a registry and
-simple reporters (log, syslog, Graphite, OpenTSDB, JSON, expvar). A maintained
-continuation of the archived [rcrowley/go-metrics](https://github.com/rcrowley/go-metrics),
-a Go port of Coda Hale's Metrics library. Standard library only.
+A maintained drop-in for the archived [rcrowley/go-metrics](https://github.com/rcrowley/go-metrics):
+counters, gauges, meters, timers and histograms for Go, with a registry and
+simple reporters (log, syslog, Graphite, OpenTSDB, JSON, expvar). Standard
+library only.
+
+## Use it: one line in your go.mod
+
+This module keeps the original module path on purpose. Add a `replace` in the
+`go.mod` of your **application** and everything that imports
+`github.com/rcrowley/go-metrics` gets the fixed code: your own code, sarama,
+the Prometheus, InfluxDB and Graphite exporters, anything else in the build.
 
 ```sh
-go get github.com/Saransh-Jainbu/go-metrics
+go mod edit -replace github.com/rcrowley/go-metrics=github.com/Saransh-Jainbu/go-metrics@v1.0.0
+go mod tidy
 ```
 
-```go
-import metrics "github.com/Saransh-Jainbu/go-metrics"
+That adds this line to `go.mod`:
+
+```
+replace github.com/rcrowley/go-metrics => github.com/Saransh-Jainbu/go-metrics v1.0.0
 ```
 
-The package is still called `metrics` and the API is the same as upstream's,
-so for your own code moving over is an import-path change.
+Your imports stay `github.com/rcrowley/go-metrics`; no code changes.
+`go list -m all` shows `=> github.com/Saransh-Jainbu/go-metrics` when it is
+active.
 
-## Compatibility with libraries built on rcrowley/go-metrics
+Things to know:
 
-Read this before you migrate. The metric types (`Counter`, `Registry` and so
-on) are interfaces whose method signatures mention each other, so a metric from
-this module is **not** accepted by code compiled against `rcrowley/go-metrics`.
-In particular, third-party reporters (Prometheus, InfluxDB, Datadog and the
-like) and libraries that take a `metrics.Registry` in their own API will not see
-metrics created here; a type switch in them simply matches nothing. Either move
-both sides to this module, or keep using the old import for those pieces.
-Applications that create and report their own metrics are not affected.
+- It is not `go get`-able under its own name. Go rejects a module whose
+  `go.mod` declares a different path, which is what makes the replace work.
+- `replace` only applies to the main module being built. A library cannot force
+  it on programs that import the library, and `go install tool@version`
+  ignores it.
+- Because the types are the same package, exporters and libraries built on
+  the original keep working. A separate fork under another path would not: its
+  metric types would not be recognised by them.
 
 ## Usage
 
@@ -94,7 +104,7 @@ go metrics.Syslog(metrics.DefaultRegistry, 60*time.Second, w)
 Maintain all metrics along with expvars at `/debug/metrics`:
 
 ```go
-import "github.com/Saransh-Jainbu/go-metrics/exp"
+import "github.com/rcrowley/go-metrics/exp"
 
 exp.Exp(metrics.DefaultRegistry)
 ```
