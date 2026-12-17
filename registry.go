@@ -100,7 +100,7 @@ func (r *StandardRegistry) GetOrRegister(name string, i interface{}) interface{}
 	if v := reflect.ValueOf(i); v.Kind() == reflect.Func {
 		i = v.Call(nil)[0].Interface()
 	}
-	r.register(name, i)
+	_ = r.register(name, i)
 	return i
 }
 
@@ -138,8 +138,8 @@ func (r *StandardRegistry) GetAll() map[string]map[string]interface{} {
 		case Healthcheck:
 			values["error"] = nil
 			metric.Check()
-			if err := metric.Error(); nil != err {
-				values["error"] = metric.Error().Error()
+			if err := metric.Error(); err != nil {
+				values["error"] = err.Error()
 			}
 		case Histogram:
 			h := metric.Snapshot()
@@ -196,7 +196,7 @@ func (r *StandardRegistry) Unregister(name string) {
 func (r *StandardRegistry) UnregisterAll() {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	for name, _ := range r.metrics {
+	for name := range r.metrics {
 		r.stop(name)
 		delete(r.metrics, name)
 	}
@@ -279,14 +279,14 @@ func (r *PrefixedRegistry) Each(fn func(string, interface{})) {
 	baseRegistry.Each(wrappedFn(prefix))
 }
 
+// findPrefix walks down a chain of prefixed registries and returns the first
+// registry that is not prefixed, with the prefixes joined. It works for any
+// Registry implementation at the bottom, not only StandardRegistry.
 func findPrefix(registry Registry, prefix string) (Registry, string) {
-	switch r := registry.(type) {
-	case *PrefixedRegistry:
+	if r, ok := registry.(*PrefixedRegistry); ok {
 		return findPrefix(r.underlying, r.prefix+prefix)
-	case *StandardRegistry:
-		return r, prefix
 	}
-	return nil, ""
+	return registry, prefix
 }
 
 // Get the metric by the given name or nil if none is registered.

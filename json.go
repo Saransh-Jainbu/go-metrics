@@ -15,7 +15,7 @@ func (r *StandardRegistry) MarshalJSON() ([]byte, error) {
 // WriteJSON writes metrics from the given registry  periodically to the
 // specified io.Writer as JSON.
 func WriteJSON(r Registry, d time.Duration, w io.Writer) {
-	for _ = range time.Tick(d) {
+	for range time.Tick(d) {
 		WriteJSONOnce(r, w)
 	}
 }
@@ -23,7 +23,7 @@ func WriteJSON(r Registry, d time.Duration, w io.Writer) {
 // WriteJSONOnce writes metrics from the given registry to the specified
 // io.Writer as JSON.
 func WriteJSONOnce(r Registry, w io.Writer) {
-	json.NewEncoder(w).Encode(r)
+	_ = json.NewEncoder(w).Encode(r)
 }
 
 func (p *PrefixedRegistry) MarshalJSON() ([]byte, error) {

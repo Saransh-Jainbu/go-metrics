@@ -38,13 +38,7 @@ func NewMeter() Meter {
 		return NilMeter{}
 	}
 	m := newStandardMeter()
-	arbiter.Lock()
-	defer arbiter.Unlock()
-	arbiter.meters[m] = struct{}{}
-	if !arbiter.started {
-		arbiter.started = true
-		go arbiter.tick()
-	}
+	arbiter.add(m)
 	return m
 }
 
@@ -57,7 +51,7 @@ func NewRegisteredMeter(name string, r Registry) Meter {
 	if nil == r {
 		r = DefaultRegistry
 	}
-	r.Register(name, c)
+	_ = r.Register(name, c)
 	return c
 }
 
@@ -145,9 +139,7 @@ func newStandardMeter() *StandardMeter {
 // Stop stops the meter, Mark() will be a no-op if you use it after being stopped.
 func (m *StandardMeter) Stop() {
 	if atomic.CompareAndSwapUint32(&m.stopped, 0, 1) {
-		arbiter.Lock()
-		delete(arbiter.meters, m)
-		arbiter.Unlock()
+		arbiter.remove(m)
 	}
 }
 
@@ -221,23 +213,56 @@ func (m *StandardMeter) tick() {
 	m.updateSnapshot()
 }
 
+// arbiterInterval is how often the arbiter ticks every live meter.
+const arbiterInterval = 5 * time.Second
+
 // meterArbiter ticks meters every 5s from a single goroutine.
-// meters are references in a set for future stopping.
+// meters are references in a set for future stopping. The goroutine and its
+// ticker only exist while at least one meter is alive: the last Stop shuts
+// them down and the next NewMeter starts them again.
 type meterArbiter struct {
 	sync.RWMutex
 	started bool
 	meters  map[*StandardMeter]struct{}
 	ticker  *time.Ticker
+	quit    chan struct{}
 }
 
-var arbiter = meterArbiter{ticker: time.NewTicker(5e9), meters: make(map[*StandardMeter]struct{})}
+var arbiter = meterArbiter{meters: make(map[*StandardMeter]struct{})}
 
-// Ticks meters on the scheduled interval
-func (ma *meterArbiter) tick() {
+// add tracks m and starts the ticking goroutine if it is not running.
+func (ma *meterArbiter) add(m *StandardMeter) {
+	ma.Lock()
+	defer ma.Unlock()
+	ma.meters[m] = struct{}{}
+	if !ma.started {
+		ma.started = true
+		ma.ticker = time.NewTicker(arbiterInterval)
+		ma.quit = make(chan struct{})
+		go ma.tick(ma.ticker, ma.quit)
+	}
+}
+
+// remove forgets m and stops the ticking goroutine when no meter is left.
+func (ma *meterArbiter) remove(m *StandardMeter) {
+	ma.Lock()
+	defer ma.Unlock()
+	delete(ma.meters, m)
+	if ma.started && len(ma.meters) == 0 {
+		ma.started = false
+		ma.ticker.Stop()
+		close(ma.quit)
+	}
+}
+
+// Ticks meters on the scheduled interval until quit is closed.
+func (ma *meterArbiter) tick(ticker *time.Ticker, quit <-chan struct{}) {
 	for {
 		select {
-		case <-ma.ticker.C:
+		case <-ticker.C:
 			ma.tickMeters()
+		case <-quit:
+			return
 		}
 	}
 }

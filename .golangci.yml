@@ -1,0 +1,7 @@
+version: "2"
+linters:
+  exclusions:
+    rules:
+      # tests ignore Register/Encode errors and seed math/rand like upstream
+      - path: (_test\.go|^cmd/)
+        linters: [errcheck, staticcheck]

@@ -18,26 +18,33 @@ var (
 		ReadGCStats Timer
 	}
 	gcStats                  debug.GCStats
+	gcStatsMutex             sync.Mutex
 	registerDebugMetricsOnce = sync.Once{}
 )
 
 // Capture new values for the Go garbage collector statistics exported in
 // debug.GCStats.  This is designed to be called as a goroutine.
 func CaptureDebugGCStats(r Registry, d time.Duration) {
-	for _ = range time.Tick(d) {
+	for range time.Tick(d) {
 		CaptureDebugGCStatsOnce(r)
 	}
 }
 
 // Capture new values for the Go garbage collector statistics exported in
 // debug.GCStats.  This is designed to be called in a background goroutine.
-// Giving a registry which has not been given to RegisterDebugGCStats will
-// panic.
+// It registers the metrics on r first if RegisterDebugGCStats was not called.
+// The metrics are shared by the whole process: only the first registry given to
+// RegisterDebugGCStats or this function holds them.
 //
 // Be careful (but much less so) with this because debug.ReadGCStats calls
 // the C function runtime·lock(runtime·mheap) which, while not a stop-the-world
 // operation, isn't something you want to be doing all the time.
 func CaptureDebugGCStatsOnce(r Registry) {
+	// make sure the metrics exist; it only registers them the first time
+	RegisterDebugGCStats(r)
+
+	gcStatsMutex.Lock()
+	defer gcStatsMutex.Unlock()
 	lastGC := gcStats.LastGC
 	t := time.Now()
 	debug.ReadGCStats(&gcStats)
@@ -64,12 +71,12 @@ func RegisterDebugGCStats(r Registry) {
 		debugMetrics.GCStats.PauseTotal = NewGauge()
 		debugMetrics.ReadGCStats = NewTimer()
 
-		r.Register("debug.GCStats.LastGC", debugMetrics.GCStats.LastGC)
-		r.Register("debug.GCStats.NumGC", debugMetrics.GCStats.NumGC)
-		r.Register("debug.GCStats.Pause", debugMetrics.GCStats.Pause)
+		_ = r.Register("debug.GCStats.LastGC", debugMetrics.GCStats.LastGC)
+		_ = r.Register("debug.GCStats.NumGC", debugMetrics.GCStats.NumGC)
+		_ = r.Register("debug.GCStats.Pause", debugMetrics.GCStats.Pause)
 		//r.Register("debug.GCStats.PauseQuantiles", debugMetrics.GCStats.PauseQuantiles)
-		r.Register("debug.GCStats.PauseTotal", debugMetrics.GCStats.PauseTotal)
-		r.Register("debug.ReadGCStats", debugMetrics.ReadGCStats)
+		_ = r.Register("debug.GCStats.PauseTotal", debugMetrics.GCStats.PauseTotal)
+		_ = r.Register("debug.ReadGCStats", debugMetrics.ReadGCStats)
 	})
 }
 

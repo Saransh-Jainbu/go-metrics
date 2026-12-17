@@ -28,13 +28,14 @@ func BenchmarkMeterParallel(b *testing.B) {
 // exercise race detector
 func TestMeterConcurrency(t *testing.T) {
 	rand.Seed(time.Now().Unix())
-	ma := meterArbiter{
-		ticker: time.NewTicker(time.Millisecond),
-		meters: make(map[*StandardMeter]struct{}),
-	}
+	ma := meterArbiter{meters: make(map[*StandardMeter]struct{})}
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	quit := make(chan struct{})
+	defer close(quit)
 	m := newStandardMeter()
 	ma.meters[m] = struct{}{}
-	go ma.tick()
+	go ma.tick(ticker, quit)
 	wg := &sync.WaitGroup{}
 	reps := 100
 	for i := 0; i < reps; i++ {
@@ -61,13 +62,14 @@ func TestGetOrRegisterMeter(t *testing.T) {
 }
 
 func TestMeterDecay(t *testing.T) {
-	ma := meterArbiter{
-		ticker: time.NewTicker(time.Millisecond),
-		meters: make(map[*StandardMeter]struct{}),
-	}
+	ma := meterArbiter{meters: make(map[*StandardMeter]struct{})}
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	quit := make(chan struct{})
+	defer close(quit)
 	m := newStandardMeter()
 	ma.meters[m] = struct{}{}
-	go ma.tick()
+	go ma.tick(ticker, quit)
 	m.Mark(1)
 	rateMean := m.RateMean()
 	time.Sleep(100 * time.Millisecond)
